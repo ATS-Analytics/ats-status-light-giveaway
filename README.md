@@ -126,3 +126,8 @@ once each time it connects, and whenever the board reports it stopped or echoes 
 - **Light stays off on Teams status:** check the new Teams app is running and signed in. Hover over
   the robot to see what the app sees.
 - **Activity log:** `ATSStatusLight.log` in `%USERPROFILE%\ATS Status Light`.
+
+## License
+
+MIT; see [LICENSE](LICENSE). CircuitPython, which runs on the board, is a separate open-source
+project under its own MIT license.

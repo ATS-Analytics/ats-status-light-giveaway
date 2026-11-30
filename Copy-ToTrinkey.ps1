@@ -14,7 +14,7 @@ $installerDir = Join-Path $drive 'ATSStatusLight-installer'
 # Stage only the app files: not this PC's saved choices, log or Claude session states.
 $stage = Join-Path $env:TEMP "ATSStatusLight-stage-$PID"
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-foreach ($relative in 'ATSStatusLight.ps1', 'claude-hook.ps1', 'Copy-ToTrinkey.ps1', 'Setup-NewTrinkey.ps1', 'README.md') {
+foreach ($relative in 'ATSStatusLight.ps1', 'claude-hook.ps1', 'Copy-ToTrinkey.ps1', 'Setup-NewTrinkey.ps1', 'README.md', 'LICENSE') {
     Copy-Item -LiteralPath (Join-Path $root $relative) -Destination (New-Item -ItemType Directory -Path $stage -Force)
 }
 foreach ($folder in 'programs', 'board', 'installer') {
