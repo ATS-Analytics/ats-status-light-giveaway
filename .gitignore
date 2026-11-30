@@ -1,0 +1,8 @@
+# Per-PC state the app writes while it runs
+selected-program.txt
+brightness.txt
+*.log
+claude-sessions/
+
+# CircuitPython firmware: download it (see firmware/README.md)
+firmware/*.uf2
