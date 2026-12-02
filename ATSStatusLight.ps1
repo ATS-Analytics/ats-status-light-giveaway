@@ -29,9 +29,11 @@ $BrightnessFile = Join-Path $Root 'brightness.txt'
 $BrightnessLevels = 2, 5, 10, 15, 25, 50, 100   # percent, offered in the tray menu
 $DefaultBrightness = 15
 
-# Only one copy may run, since only one program can hold the serial port.
+# Only one copy may run, since only one program can hold the serial port. A copy that was stopped
+# (say, a new version that didn't start in time) leaves the mutex abandoned; that still counts as ours.
 $mutex = New-Object System.Threading.Mutex($false, 'Local\ATSStatusLight')
-if (-not $mutex.WaitOne(0)) { exit }
+try { $haveMutex = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveMutex = $true }
+if (-not $haveMutex) { exit }
 
 function Write-Activity([string]$Message) {
     # Best effort: a locked or missing log file must never stop the light.
@@ -42,7 +44,9 @@ function Write-Activity([string]$Message) {
     catch { }
 }
 
-try { Set-Content -Path $ActivityLog -Value ('{0:yyyy-MM-dd HH:mm:ss}  ATS Status Light started' -f (Get-Date)) -Encoding UTF8 } catch { }
+# The log carries over restarts (so an update's lines survive it) until it passes 200 KB.
+try { if ((Get-Item -LiteralPath $ActivityLog -ErrorAction Stop).Length -gt 200KB) { Remove-Item -LiteralPath $ActivityLog } } catch { }
+Write-Activity 'ATS Status Light started'
 
 # --- Programs -------------------------------------------------------------------------
 
@@ -84,7 +88,13 @@ $app = @{
     Icons         = @{}
     ShownIcon     = $null
     ShownText     = $null
+    Started       = $false
 }
+
+# Self-updates from signed GitHub releases. If the updater can't load, the light still works.
+$updater = $false
+try { . (Join-Path $Root 'Updater.ps1'); $updater = $true; Write-Activity "Version $($update.Version)" }
+catch { Write-Activity "Could not load the updater: $($_.Exception.Message)" }
 
 # --- Board ----------------------------------------------------------------------------
 
@@ -304,7 +314,7 @@ function Update-Tray {
 
 $notify = New-Object System.Windows.Forms.NotifyIcon
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$title = New-Object System.Windows.Forms.ToolStripMenuItem 'ATS Status Light'
+$title = New-Object System.Windows.Forms.ToolStripMenuItem $(if ($updater) { "ATS Status Light $($update.Version)" } else { 'ATS Status Light' })
 $title.Enabled = $false
 [void]$menu.Items.Add($title)
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
@@ -337,6 +347,16 @@ $brightnessItems = @(
     }
 )
 [void]$menu.Items.Add($brightnessMenu)
+if ($updater) {
+    $checkItem = New-Object System.Windows.Forms.ToolStripMenuItem 'Check for updates now'
+    $checkItem.Add_Click({ try { Start-UpdateCheck -Manual } catch { Write-Activity "Menu error: $($_.Exception.Message)" } })
+    [void]$menu.Items.Add($checkItem)
+    $autoItem = New-Object System.Windows.Forms.ToolStripMenuItem 'Install updates automatically'
+    $autoItem.CheckOnClick = $true
+    $autoItem.Checked = $update.Enabled
+    $autoItem.Add_Click({ try { Set-AutoUpdate $autoItem.Checked } catch { Write-Activity "Menu error: $($_.Exception.Message)" } })
+    [void]$menu.Items.Add($autoItem)
+}
 $openItem = New-Object System.Windows.Forms.ToolStripMenuItem 'Open folder'
 $openItem.Add_Click({ try { Start-Process explorer.exe "`"$Root`"" } catch { } })   # quoted: the folder name has spaces
 [void]$menu.Items.Add($openItem)
@@ -420,7 +440,12 @@ try { Set-Brightness $savedBrightness } catch { Write-Activity "Startup error: $
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = $TickMs
 $timer.Add_Tick({
-    try { Invoke-Tick } catch { Write-Activity "Unexpected error: $($_.Exception.Message)" }
+    try {
+        Invoke-Tick
+        if (-not $app.Started) { $app.Started = $true; if ($updater) { Confirm-AppStarted } }
+    }
+    catch { Write-Activity "Unexpected error: $($_.Exception.Message)" }
+    if ($updater) { try { Invoke-UpdateTick } catch { Write-Activity "Updater error: $($_.Exception.Message)" } }
 })
 
 $notify.Visible = $true

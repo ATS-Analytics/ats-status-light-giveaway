@@ -6,3 +6,16 @@ claude-sessions/
 
 # CircuitPython firmware: download it (see firmware/README.md)
 firmware/*.uf2
+
+# Update signing key backups: never commit the private key
+*.pfx
+
+# Per-PC update state (the app writes these next to itself)
+auto-update.txt
+last-update-check.txt
+skipped-versions.txt
+update-pending.txt
+update-ok.txt
+update-source.txt
+files.txt
+previous-version/

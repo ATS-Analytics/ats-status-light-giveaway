@@ -11,20 +11,10 @@ if (-not $volume) { throw "The Trinkey's CIRCUITPY drive isn't connected." }
 $drive = "$($volume.DriveLetter):\"
 $installerDir = Join-Path $drive 'ATSStatusLight-installer'
 
-# Stage only what a PC runs: not this PC's saved choices, log or Claude session states, and not the
-# tools for setting up boards (Setup-NewTrinkey, this script, board\), which the drive has no room for.
-$stage = Join-Path $env:TEMP "ATSStatusLight-stage-$PID"
-if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-foreach ($relative in 'ATSStatusLight.ps1', 'claude-hook.ps1', 'LICENSE') {
-    Copy-Item -LiteralPath (Join-Path $root $relative) -Destination (New-Item -ItemType Directory -Path $stage -Force)
-}
-foreach ($folder in 'programs') {
-    Copy-Item -LiteralPath (Join-Path $root $folder) -Destination $stage -Recurse
-}
+# The same app files the GitHub releases carry (tools\AppFiles.ps1 lists them).
+. (Join-Path $root 'tools\AppFiles.ps1')
 $zip = Join-Path $env:TEMP "ATSStatusLight-PC-$PID.zip"
-if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
-Remove-Item -LiteralPath $stage -Recurse -Force
+New-AppZip $root $zip
 
 $copies = @(
     @{ From = $zip; To = Join-Path $installerDir 'ATSStatusLight-PC.zip' }

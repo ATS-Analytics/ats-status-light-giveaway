@@ -20,7 +20,9 @@ It adds the Claude status hooks to your Claude Code settings
 (%USERPROFILE%\.claude\settings.json) only if you tick "Show my Claude Code status too",
 and saves a backup of that file first.
 
-Running the installer again updates the app and keeps your saved choices.
+It keeps itself up to date: once a day it checks GitHub for a new version signed by ATS
+and installs it (turn that off with the checkbox, or later from the robot's menu).
+Running the installer again also updates the app and keeps your saved choices.
 To remove it: right-click the robot and choose Exit, delete the ATS Status Light shortcut from
 your Startup folder (Win+R, shell:startup), delete %USERPROFILE%\ATS Status Light, and remove
 the ATS Status Light hooks from your Claude settings (or restore the backup).

@@ -6,12 +6,15 @@
 #   2. adds a Startup-folder shortcut so it starts when you sign in to Windows (a checkbox)
 #   3. adds the Claude status hooks to ~/.claude/settings.json, backing it up first (a checkbox that is
 #      ticked only when the hooks are already there; it shows only when Claude Code is on the PC)
-#   4. starts it
+#   4. turns automatic updates from signed GitHub releases on or off (a checkbox, ticked unless that PC
+#      turned them off before)
+#   5. starts it
 # Running it again updates an existing install. -NoWindow installs from the console without asking.
 param(
     [string]$Destination = (Join-Path $env:USERPROFILE 'ATS Status Light'),
     [string]$ClaudeSettings = (Join-Path $env:USERPROFILE '.claude\settings.json'),
     [ValidateSet('ask', 'yes', 'no')][string]$ClaudeHooks = 'ask',
+    [ValidateSet('yes', 'no')][string]$AutoUpdate = 'yes',
     [switch]$NoWindow,
     [switch]$NoShortcut,   # for testing
     [switch]$NoStart       # for testing
@@ -39,7 +42,7 @@ function Get-PolicyCheck {
        Note = "PowerShell on this PC blocks scripts ($policy, $scope). ATS Status Light will start its own scripts with a RemoteSigned setting for just those processes. This PC's setting stays as it is." }
 }
 
-function Install-App([string]$PolicyArg, [bool]$Shortcut, [bool]$Hooks, [scriptblock]$Log) {
+function Install-App([string]$PolicyArg, [bool]$Shortcut, [bool]$Hooks, [bool]$Updates, [scriptblock]$Log) {
     if (-not (Test-Path -LiteralPath $zip)) { throw "Can't find $zip next to the installer." }
 
     $running = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
@@ -123,6 +126,8 @@ function Install-App([string]$PolicyArg, [bool]$Shortcut, [bool]$Hooks, [scriptb
     # A new install starts on Teams status; an existing one keeps the program its owner picked.
     $selected = Join-Path $Destination 'selected-program.txt'
     if (-not (Test-Path -LiteralPath $selected)) { [System.IO.File]::WriteAllText($selected, 'Teams') }
+    [System.IO.File]::WriteAllText((Join-Path $Destination 'auto-update.txt'), $(if ($Updates) { 'on' } else { 'off' }))
+    & $Log $(if ($Updates) { 'Automatic updates are on' } else { 'Automatic updates are off' })
 
     if (-not $NoStart) {
         Start-Process -FilePath $powershell -ArgumentList $appArgs -WindowStyle Hidden
@@ -137,7 +142,7 @@ $policyCheck = Get-PolicyCheck
 if ($NoWindow) {
     if ($policyCheck.Blocked) { throw $policyCheck.Note }
     if ($policyCheck.Note) { Write-Host $policyCheck.Note }
-    Install-App $policyCheck.Arg (-not $NoShortcut) ($ClaudeHooks -eq 'yes') { param($m) Write-Host $m }
+    Install-App $policyCheck.Arg (-not $NoShortcut) ($ClaudeHooks -eq 'yes') ($AutoUpdate -eq 'yes') { param($m) Write-Host $m }
     Write-Host 'Done.'
     return
 }
@@ -167,7 +172,7 @@ $form.Text = 'ATS Status Light Setup'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false; $form.MinimizeBox = $false
 $form.StartPosition = 'CenterScreen'
-$form.ClientSize = New-Object System.Drawing.Size(500, 400)
+$form.ClientSize = New-Object System.Drawing.Size(500, 428)
 
 $header = Add-Control Panel $form @(0, 0, 500, 76) @{ BackColor = [System.Drawing.Color]::White }
 $logoFile = Join-Path $PSScriptRoot 'ats-logo.png'
@@ -191,7 +196,11 @@ $intro = if ($update) { "ATS Status Light is already installed for $env:USERNAME
 Add-Control Label $form @(16, 90, 468, 34) @{ Text = $intro } | Out-Null
 Add-Control Label $form @(16, 126, 468, 20) @{ Text = "Install to:  $Destination"; AutoEllipsis = $true } | Out-Null
 $startBox = Add-Control CheckBox $form @(16, 152, 468, 22) @{ Text = 'Start ATS Status Light when I sign in to Windows'; Checked = (-not $NoShortcut) }
-$y = 180
+$updatesWereOff = (Test-Path -LiteralPath (Join-Path $Destination 'auto-update.txt')) -and
+    ([System.IO.File]::ReadAllText((Join-Path $Destination 'auto-update.txt')).Trim() -eq 'off')
+$updatesBox = Add-Control CheckBox $form @(16, 180, 468, 22) @{ Text = 'Keep it up to date (checks GitHub once a day for signed updates)'
+    Checked = ($AutoUpdate -eq 'yes' -and -not $updatesWereOff) }
+$y = 208
 $hooksBox = $null
 if ($hasClaude) {
     $hooksBox = Add-Control CheckBox $form @(16, $y, 468, 22) @{ Text = 'Show my Claude Code status too'
@@ -203,9 +212,9 @@ if ($hasClaude) {
 $noteColor = if ($policyCheck.Blocked) { [System.Drawing.Color]::Firebrick } else { [System.Drawing.Color]::FromArgb(140, 90, 0) }
 $note = Add-Control Label $form @(16, $y, 468, 48) @{ Text = $policyCheck.Note; ForeColor = $noteColor }
 # Once installing starts, the progress list takes the note's place and the space below it.
-$status = Add-Control TextBox $form @(16, $y, 468, (350 - $y)) @{ Multiline = $true; ReadOnly = $true; ScrollBars = 'Vertical'; TabStop = $false; Visible = $false }
-$installButton = Add-Control Button $form @(304, 362, 88, 28) @{ Text = $(if ($update) { 'Update' } else { 'Install' }); Enabled = (-not $policyCheck.Blocked) }
-$closeButton = Add-Control Button $form @(396, 362, 88, 28) @{ Text = 'Cancel'; DialogResult = 'Cancel' }
+$status = Add-Control TextBox $form @(16, $y, 468, (378 - $y)) @{ Multiline = $true; ReadOnly = $true; ScrollBars = 'Vertical'; TabStop = $false; Visible = $false }
+$installButton = Add-Control Button $form @(304, 390, 88, 28) @{ Text = $(if ($update) { 'Update' } else { 'Install' }); Enabled = (-not $policyCheck.Blocked) }
+$closeButton = Add-Control Button $form @(396, 390, 88, 28) @{ Text = 'Cancel'; DialogResult = 'Cancel' }
 $form.AcceptButton = $installButton
 $form.CancelButton = $closeButton
 $form.ResumeLayout()
@@ -224,11 +233,11 @@ $form.add_Load({
 
 $installButton.add_Click({
     $installButton.Enabled = $false; $closeButton.Enabled = $false
-    foreach ($c in @($startBox, $hooksBox)) { if ($c) { $c.Enabled = $false } }
+    foreach ($c in @($startBox, $updatesBox, $hooksBox)) { if ($c) { $c.Enabled = $false } }
     $note.Visible = $false; $status.Visible = $true
     $log = { param($m) $status.AppendText("$m`r`n"); [System.Windows.Forms.Application]::DoEvents() }
     try {
-        Install-App $policyCheck.Arg $startBox.Checked ([bool]($hooksBox -and $hooksBox.Checked)) $log
+        Install-App $policyCheck.Arg $startBox.Checked ([bool]($hooksBox -and $hooksBox.Checked)) $updatesBox.Checked $log
         & $log 'Done. Look for the little robot by the clock; right-click it to pick a program.'
         $installButton.Visible = $false
     }
