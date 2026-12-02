@@ -11,7 +11,8 @@ a small Windows tray app written in PowerShell. Each light carries its own insta
 
 1. Plug it in. A slow, dim rainbow means it's waiting for the app on this PC.
 2. Open the **CIRCUITPY** drive that appears and double-click **Install ATS Status Light.cmd**.
-3. Answer the questions in the window. The light switches to your Teams status.
+3. A console flashes for a moment, then the install window opens. Pick the options and click
+   **Install**. The light switches to your Teams status.
 
 A little robot appears by the clock. Right-click it to pick a program (Teams status, Claude status or
 Off) or a brightness. The app starts when you sign in to Windows.
@@ -32,8 +33,9 @@ folder (Win+R, `shell:startup`), and delete `%USERPROFILE%\ATS Status Light`.
 isn't documented, so a Teams update could break it; the planned fix is Microsoft Graph's presence API.
 
 **Claude status** covers all your [Claude Code](https://claude.com/claude-code) sessions. Orange
-beats blue, and blue beats green. It relies on hooks in `~/.claude/settings.json` (the installer
-asks before adding them, and backs that file up) that run `claude-hook.ps1`, which writes one status
+beats blue, and blue beats green. It relies on hooks in `~/.claude/settings.json` (the installer adds
+them only when you tick **Show my Claude Code status too**, and backs that file up first; the box
+starts ticked only if the hooks are already there) that run `claude-hook.ps1`, which writes one status
 file per session to `claude-sessions\`. Blue clears once you've seen the reply in the Claude desktop
 app; this reads the app's own session records (`lastFocusedAt`), an internal format, so for
 terminal sessions or if that format changes, blue fades after 10 minutes instead.
@@ -45,8 +47,9 @@ terminal sessions or if that format changes, blue fades after 10 minutes instead
 - Makes no network connections. It reads only the local status values described above.
 - The board shows Windows only a USB serial port and a small drive. `board\boot.py` turns off the
   keyboard, mouse and MIDI interfaces CircuitPython enables by default, so it can't type or click.
-- If PowerShell blocks local scripts on a PC, the installer asks before running the app's scripts
-  with a RemoteSigned setting for those processes only. A Group Policy setting is left alone.
+- If PowerShell blocks local scripts on a PC, the install window says so, and clicking Install runs
+  the app's scripts with a RemoteSigned setting for those processes only. A Group Policy setting is
+  left alone: if it stops the installer from starting, a message box says to ask IT.
 
 ## Preparing lights to give away
 
@@ -73,7 +76,13 @@ It pauses the app on this PC while it works. `-KeepTouch` leaves touch switching
 then switch programs); `-Reflash` reinstalls CircuitPython on a board that already has it.
 
 After changing anything in the repo, run `Copy-ToTrinkey.ps1` with a light plugged in to refresh the
-installer it carries. Writing to the drive restarts the board's program for a moment.
+installer it carries. Writing to the drive restarts the board's program for a moment. The drive holds
+about 60 KB, so the app zip carries only what a PC runs (`ATSStatusLight.ps1`, `claude-hook.ps1`,
+`programs\`, `LICENSE`); the board tools stay in the repo.
+
+To test the installer without the drive, run
+`installer\Install-ATSStatusLight.ps1 -NoWindow -Destination <folder> -ClaudeHooks no -NoShortcut -NoStart`
+next to a copy of the zip.
 
 ## Repo layout
 
@@ -83,7 +92,7 @@ installer it carries. Writing to the drive restarts the board's program for a mo
 | `programs\` | One file per program (Teams, Claude, Off) |
 | `claude-hook.ps1` | Claude Code hook that records each session's state |
 | `board\code.py`, `board\boot.py` | The board program and its USB setup |
-| `installer\` | `Install ATS Status Light.cmd`, the installer script and the README that go on the drive |
+| `installer\` | What goes on the drive: `Install ATS Status Light.cmd`, the install window script, its README, and `ats-logo.png` (the ATS logo as a 3 KB, 16-color PNG) |
 | `Setup-NewTrinkey.ps1` | Prepares a new board |
 | `Copy-ToTrinkey.ps1` | Puts the current installer on a connected board |
 | `firmware\` | Where the CircuitPython `.uf2` goes (not committed) |

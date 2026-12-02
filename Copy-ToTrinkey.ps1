@@ -11,13 +11,14 @@ if (-not $volume) { throw "The Trinkey's CIRCUITPY drive isn't connected." }
 $drive = "$($volume.DriveLetter):\"
 $installerDir = Join-Path $drive 'ATSStatusLight-installer'
 
-# Stage only the app files: not this PC's saved choices, log or Claude session states.
+# Stage only what a PC runs: not this PC's saved choices, log or Claude session states, and not the
+# tools for setting up boards (Setup-NewTrinkey, this script, board\), which the drive has no room for.
 $stage = Join-Path $env:TEMP "ATSStatusLight-stage-$PID"
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-foreach ($relative in 'ATSStatusLight.ps1', 'claude-hook.ps1', 'Copy-ToTrinkey.ps1', 'Setup-NewTrinkey.ps1', 'README.md', 'LICENSE') {
+foreach ($relative in 'ATSStatusLight.ps1', 'claude-hook.ps1', 'LICENSE') {
     Copy-Item -LiteralPath (Join-Path $root $relative) -Destination (New-Item -ItemType Directory -Path $stage -Force)
 }
-foreach ($folder in 'programs', 'board', 'installer') {
+foreach ($folder in 'programs') {
     Copy-Item -LiteralPath (Join-Path $root $folder) -Destination $stage -Recurse
 }
 $zip = Join-Path $env:TEMP "ATSStatusLight-PC-$PID.zip"
@@ -29,6 +30,7 @@ $copies = @(
     @{ From = $zip; To = Join-Path $installerDir 'ATSStatusLight-PC.zip' }
     @{ From = Join-Path $root 'installer\Install-ATSStatusLight.ps1'; To = Join-Path $installerDir 'Install-ATSStatusLight.ps1' }
     @{ From = Join-Path $root 'installer\README.txt'; To = Join-Path $installerDir 'README.txt' }
+    @{ From = Join-Path $root 'installer\ats-logo.png'; To = Join-Path $installerDir 'ats-logo.png' }
     @{ From = Join-Path $root 'installer\Install ATS Status Light.cmd'; To = Join-Path $drive 'Install ATS Status Light.cmd' }
 )
 $bootChanged = $false

@@ -9,14 +9,16 @@ To set it up on another Windows PC:
 
   1. Plug in the Trinkey. A drive called CIRCUITPY appears.
   2. Open it and double-click "Install ATS Status Light.cmd".
-  3. Answer the questions in the window, then press a key to close it.
+  3. A console flashes for a moment, then the install window opens.
+     Pick the options and click Install.
 
 The installer copies the app to %USERPROFILE%\ATS Status Light, adds a shortcut so it starts
-when you sign in to Windows, and starts it. Look for the little robot by the clock and
+when you sign in to Windows (a checkbox), and starts it. Look for the little robot by the clock and
 right-click it to pick a program (Teams status, Claude status, Off) or the brightness.
 
-It asks before adding the Claude status hooks to your Claude Code settings
-(%USERPROFILE%\.claude\settings.json), and saves a backup of that file first.
+It adds the Claude status hooks to your Claude Code settings
+(%USERPROFILE%\.claude\settings.json) only if you tick "Show my Claude Code status too",
+and saves a backup of that file first.
 
 Running the installer again updates the app and keeps your saved choices.
 To remove it: right-click the robot and choose Exit, delete the ATS Status Light shortcut from
@@ -25,4 +27,5 @@ the ATS Status Light hooks from your Claude settings (or restore the backup).
 
 Files in this folder:
   ATSStatusLight-PC.zip       the app
-  Install-ATSStatusLight.ps1  the installer that "Install ATS Status Light.cmd" runs
+  Install-ATSStatusLight.ps1  the install window that "Install ATS Status Light.cmd" opens
+  ats-logo.png                the logo it shows
